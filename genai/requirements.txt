@@ -1,5 +1,8 @@
-google-genai
 fastapi
-uvicorn[standard]
+uvicorn
+google-genai
+Pillow
+pymupdf
+pydantic
 python-multipart
-requests
+starlette

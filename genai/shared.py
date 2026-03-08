@@ -8,7 +8,7 @@ import time
 from fastapi import HTTPException, Header
 
 # ── Config ────────────────────────────────────────────────────────────────────
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AIzaSyBtM3ScbQx9VVNbMpZaQ7KbjWnGf3omsyI")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AIzaSyD7XZ5edSOH3Dvs5DyiRNEvkiqZn00Sdxs")
 GEMINI_MODEL   = "gemini-2.5-flash"
 API_KEY        = os.environ.get("SERVER_API_KEY", "hfdh464ygfsg4r5654g")
 
