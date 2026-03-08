@@ -1,2 +1,4 @@
 model/__pycache__
 model/.env
+genai/venv
+genai/__pycache__
