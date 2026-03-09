@@ -1,12 +1,41 @@
 import { Calculator, FlaskConical, Atom, Brain, Globe, BookOpen } from "lucide-react";
 
 const SUBJECTS = [
-  { Icon: Calculator,   name: "Mathematics", topics: ["Calculus", "Algebra", "Geometry", "Probability"] },
-  { Icon: FlaskConical, name: "Physics",     topics: ["Mechanics", "Optics", "Electromagnetism", "Modern Physics"] },
-  { Icon: Atom,         name: "Chemistry",   topics: ["Organic", "Inorganic", "Physical", "Analytical"] },
-  { Icon: Brain,        name: "Biology",     topics: ["Botany", "Zoology", "Genetics", "Ecology"] },
-  { Icon: Globe,        name: "Geography",   topics: ["Physical", "Human", "Economic", "Environmental"] },
-  { Icon: BookOpen,     name: "English",     topics: ["Literature", "Grammar", "Comprehension", "Writing"] },
+  { 
+    Icon: Calculator,
+    name: "Python",
+    topics: ["Variables", "Data Types", "Loops", "Functions"]
+  },
+
+  { 
+    Icon: FlaskConical,
+    name: "Computer Networks",
+    topics: ["OSI Model", "TCP/IP", "Network Topologies", "Routing Protocols"]
+  },
+
+  { 
+    Icon: Atom,
+    name: "Mobile Computing",
+    topics: ["Wireless Communication", "Mobile OS", "Mobile Security", "Mobile Applications"]
+  },
+
+  { 
+    Icon: Brain,
+    name: "Quantitative Aptitude",
+    topics: ["Percentage", "Profit and Loss", "Time and Work", "Ratio and Proportion"]
+  },
+
+  { 
+    Icon: Globe,
+    name: "Tamil",
+    topics: ["Grammar", "Literature", "Poetry", "Essay Writing"]
+  },
+
+  { 
+    Icon: BookOpen,
+    name: "English",
+    topics: ["Grammar", "Vocabulary", "Reading Comprehension", "Writing Skills"]
+  },
 ];
 
 export default function Subjects() {

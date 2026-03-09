@@ -10,7 +10,7 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080";
 const API_KEY  = import.meta.env.VITE_API_KEY  || "hfdh464ygfsg4r5654g";
 
 const ACCEPTED = ["image/png", "image/jpeg", "image/webp", "image/tiff", "application/pdf"];
-const SUBJECTS = ["Mathematics", "Physics", "Chemistry", "Biology", "English", "Geography", "History", "Economics"];
+const SUBJECTS = ["Python", "Computer Network", "Mobile Computing", "Quantitative Aptitude", "English", "Tamil",];
 
 // ─── XHR upload returning real progress ───────────────────────────────────────
 function uploadForOCR(file, onUploadProgress) {

@@ -32,7 +32,7 @@ export default function Hero({ onGetStarted }) {
         <h1 style={{ fontSize: "clamp(34px,5vw,58px)", fontWeight: 900, lineHeight: 1.1, color: "#111827", marginBottom: 20, letterSpacing: "-0.03em" }}>
           AI-Powered Evaluation for{" "}
           <span style={{ background: "linear-gradient(135deg,#2563eb,#7c3aed)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-            12th Standard Students
+            college students
           </span>
         </h1>
 
