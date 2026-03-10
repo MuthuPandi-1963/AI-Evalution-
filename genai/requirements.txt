@@ -6,3 +6,8 @@ pymupdf
 pydantic
 python-multipart
 starlette
+sqlalchemy
+fitz
+pydantic[email] 
+email-validator
+python-dotenv

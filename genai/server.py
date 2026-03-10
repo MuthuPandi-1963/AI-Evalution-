@@ -5,11 +5,12 @@ import json
 import time
 import io
 import traceback
+from typing import Optional
 from PIL import Image
 from pathlib import Path
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Request
+from fastapi import FastAPI, File, UploadFile, HTTPException, Depends, Request, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import uvicorn
@@ -17,18 +18,28 @@ from google import genai
 
 # ── PDF support ───────────────────────────────────────────────────────────────
 try:
-    import fitz
+    import pymupdf as fitz          # PyMuPDF ≥ 1.24 (new import name)
     PDF_SUPPORT = True
 except ImportError:
-    PDF_SUPPORT = False
-    print("⚠️  PyMuPDF not installed — run: pip install pymupdf")
+    try:
+        import fitz                 # PyMuPDF < 1.24 (old import name)
+        PDF_SUPPORT = True
+    except ImportError:
+        PDF_SUPPORT = False
+        print("⚠️  PyMuPDF not installed — run: pip install pymupdf")
 
-# ── Shared config + helpers (also used by evaluate.py) ───────────────────────
-import shared                                   # ← single source of truth
+# ── Shared config + helpers ───────────────────────────────────────────────────
+import shared
 from shared import verify_api_key, call_gemini, GEMINI_MODEL, GEMINI_API_KEY, API_KEY
 
-# ── evaluate router (imports only from shared.py — no circular dep) ───────────
+# ── Routers ───────────────────────────────────────────────────────────────────
 from evaluate import router as eval_router
+from routes_db import router as db_router
+
+# ── DB ────────────────────────────────────────────────────────────────────────
+from database import init_db, get_db
+from sqlalchemy.orm import Session
+import crud
 
 PDF_DPI = 150
 
@@ -183,15 +194,17 @@ HTML_TEMPLATE = """\
 async def lifespan(app: FastAPI):
     if not GEMINI_API_KEY or GEMINI_API_KEY == "YOUR_KEY_HERE":
         raise RuntimeError("GEMINI_API_KEY not set")
-    # ── init Gemini client and write it into shared so evaluate.py can use it ──
     shared.client = genai.Client(api_key=GEMINI_API_KEY)
     print(f"✅ Gemini ready — {GEMINI_MODEL}")
     print(f"   PDF support: {'✅ PyMuPDF' if PDF_SUPPORT else '❌  pip install pymupdf'}")
+    # ── NEW: initialise SQLite / create tables ─────────────────────────────────
+    init_db()
     yield
     print("🛑 Shutdown")
 
-app = FastAPI(title="Gemini OCR API", version="6.0.0", lifespan=lifespan)
-app.include_router(eval_router)   # ← registers POST /evaluate
+app = FastAPI(title="Gemini OCR API", version="7.0.0", lifespan=lifespan)
+app.include_router(eval_router)                              # POST /evaluate
+app.include_router(db_router, prefix="/api", tags=["db"])   # POST /api/students/register …
 
 import starlette.formparsers as _fp
 _fp.MAX_FILE_SIZE = 100 * 1024 * 1024
@@ -354,8 +367,10 @@ def debug():
 
 @app.post("/ocr")
 async def ocr(
-    file: UploadFile = File(...),
-    _: bool = Depends(verify_api_key),
+    file:       UploadFile     = File(...),
+    student_id: Optional[int]  = Query(None, description="Link upload to a registered student"),
+    _:          bool           = Depends(verify_api_key),
+    db:         Session        = Depends(get_db),
 ):
     if shared.client is None:
         raise HTTPException(503, "Gemini client not ready")
@@ -412,10 +427,31 @@ async def ocr(
         model=GEMINI_MODEL, page_count=len(pages_data), body=combined,
     )
 
+    # ── Save OCR session to DB ────────────────────────────────────────────────
+    ocr_session_id = None
+    try:
+        ocr_rec = crud.create_ocr_session(
+            db            = db,
+            filename      = file.filename,
+            markdown_full = full_md,
+            page_count    = len(pages_data),
+            model_used    = GEMINI_MODEL,
+            file_size     = len(raw_bytes),
+            student_id    = student_id,
+        )
+        ocr_session_id = ocr_rec.id
+        print(f"   💾 OCR session saved → id={ocr_session_id}")
+    except Exception as exc:
+        print(f"   ⚠️  DB save failed (non-fatal): {exc}")
+
     return JSONResponse({
-        "filename": file.filename, "model": GEMINI_MODEL,
-        "page_count": len(pages_data), "pages": pages_data,
-        "markdown_full": full_md, "html": html,
+        "filename":       file.filename,
+        "model":          GEMINI_MODEL,
+        "page_count":     len(pages_data),
+        "pages":          pages_data,
+        "markdown_full":  full_md,
+        "html":           html,
+        "ocr_session_id": ocr_session_id,   # ← pass this to /evaluate
     })
 
 

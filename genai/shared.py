@@ -6,9 +6,10 @@ Neither server.py nor evaluate.py import each other — both import from here.
 import os
 import time
 from fastapi import HTTPException, Header
-
+from dotenv import load_dotenv
+load_dotenv()
 # ── Config ────────────────────────────────────────────────────────────────────
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "AIzaSyD7XZ5edSOH3Dvs5DyiRNEvkiqZn00Sdxs")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 GEMINI_MODEL   = "gemini-2.5-flash"
 API_KEY        = os.environ.get("SERVER_API_KEY", "hfdh464ygfsg4r5654g")
 

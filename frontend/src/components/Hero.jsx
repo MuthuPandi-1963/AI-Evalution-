@@ -43,7 +43,8 @@ export default function Hero({ onGetStarted }) {
 
         {/* CTAs */}
         <div style={{ display: "flex", gap: 14, justifyContent: "center", flexWrap: "wrap", marginBottom: 60 }}>
-          <button onClick={onGetStarted} style={{
+          
+          <button  style={{
             padding: "14px 32px", borderRadius: 12, border: "none",
             background: "linear-gradient(135deg,#2563eb,#7c3aed)",
             fontSize: 15, fontWeight: 700, color: "white", cursor: "pointer",

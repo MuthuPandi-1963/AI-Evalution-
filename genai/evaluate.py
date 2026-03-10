@@ -1,15 +1,19 @@
 """
-evaluate.py  —  /evaluate endpoint.
-Imports ONLY from shared.py — zero circular deps.
+evaluate.py  —  /evaluate endpoint + auto-save to DB.
+Imports ONLY from shared.py + database.py — zero circular deps.
 """
 
 import json
 import re
 import time
+from typing import Optional
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, HTTPException, Depends
+from sqlalchemy.orm import Session
 
 from shared import verify_api_key, call_gemini, GEMINI_MODEL
+from database import get_db
+import crud as crud
 
 router = APIRouter()
 
@@ -18,10 +22,13 @@ router = APIRouter()
 # ─────────────────────────────────────────────────────────────────────────────
 
 class EvaluateRequest(BaseModel):
-    subject:  str = Field(...,               description="Subject name, e.g. 'Physics'")
-    fileName: str = Field(default="unknown", description="Original filename")
-    markdown: str = Field(...,               description="Full markdown text from /ocr")
-    model:    str = Field(default=GEMINI_MODEL)
+    subject:        str           = Field(...,               description="Subject name, e.g. 'Physics'")
+    fileName:       str           = Field(default="unknown", description="Original filename")
+    markdown:       str           = Field(...,               description="Full markdown text from /ocr")
+    model:          str           = Field(default=GEMINI_MODEL)
+    # DB linkage (optional — pass these if you want auto-save)
+    student_id:     Optional[int] = Field(None, description="Student ID from /api/students/register")
+    ocr_session_id: Optional[int] = Field(None, description="OCR session ID returned by /ocr")
 
 
 class BreakdownItem(BaseModel):
@@ -32,15 +39,17 @@ class BreakdownItem(BaseModel):
 
 
 class EvaluateResponse(BaseModel):
-    subject:     str
-    fileName:    str
-    model:       str
-    totalScore:  int
-    maxScore:    int
-    grade:       str
-    feedback:    str
-    breakdown:   list[BreakdownItem]
-    suggestions: list[str]
+    subject:       str
+    fileName:      str
+    model:         str
+    totalScore:    int
+    maxScore:      int
+    grade:         str
+    feedback:      str
+    breakdown:     list[BreakdownItem]
+    suggestions:   list[str]
+    # DB record id — present when auto-saved
+    evaluation_id: Optional[int] = None
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -48,10 +57,10 @@ class EvaluateResponse(BaseModel):
 # ─────────────────────────────────────────────────────────────────────────────
 
 EVALUATE_PROMPT = """\
-You are an expert 12th-standard board-exam evaluator for {subject}.
+You are an expert College Student board-exam evaluator for {subject}.
 
 A student's handwritten notes have been OCR-extracted into markdown below.
-Evaluate them rigorously against typical 12th-standard board exam expectations.
+Evaluate them rigorously against typical College Student board exam expectations.
 
 NOTES (markdown):
 ─────────────────────────────────────────
@@ -86,12 +95,12 @@ RESPOND WITH ONLY a single valid JSON object — no markdown fences, no prose:
     "<specific actionable improvement 1>",
     "<specific actionable improvement 2>",
     "<specific actionable improvement 3>"
-  ] friendly also because those are students adjust mark based on their knowledge
+  ]
 }}"""
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Internal helpers
+# Helpers
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _grade_from_score(score: int) -> str:
@@ -158,7 +167,8 @@ def _parse_response(raw: str, subject: str, file_name: str, model: str) -> Evalu
 @router.post("/evaluate", response_model=EvaluateResponse)
 async def evaluate(
     body: EvaluateRequest,
-    _: bool = Depends(verify_api_key),
+    _:    bool    = Depends(verify_api_key),
+    db:   Session = Depends(get_db),
 ):
     if not body.markdown.strip():
         raise HTTPException(400, "markdown field is empty — nothing to evaluate")
@@ -184,4 +194,30 @@ async def evaluate(
         result.feedback = "[Note truncated for evaluation] " + result.feedback
 
     print(f"   📊 {result.totalScore}/{result.maxScore}  grade={result.grade}")
+
+    # ── Auto-save to DB ───────────────────────────────────────────────────────
+    try:
+        ev_record = crud.create_evaluation(
+            db             = db,
+            subject        = result.subject,
+            filename       = result.fileName,
+            total_score    = result.totalScore,
+            max_score      = result.maxScore,
+            grade          = result.grade,
+            feedback       = result.feedback,
+            breakdown_items= [
+                {"category": b.category, "score": b.score, "max": b.max, "comment": b.comment}
+                for b in result.breakdown
+            ],
+            suggestions    = result.suggestions,
+            model_used     = result.model,
+            student_id     = body.student_id,
+            ocr_session_id = body.ocr_session_id,
+        )
+        result.evaluation_id = ev_record.id
+        print(f"   💾 Saved → evaluations.id={ev_record.id}")
+    except Exception as exc:
+        # DB failure must NOT break the API response
+        print(f"   ⚠️  DB save failed (non-fatal): {exc}")
+
     return result
